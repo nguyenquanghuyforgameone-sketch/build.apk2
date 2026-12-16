@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Unpack original BandRoute source
@@ -401,16 +401,24 @@ jobs:
           BANDROUTE_ZIP
           echo 'e8dacc26544f34f29cb0dd788535d3f52fcd37bcbca17392de44ddcc98219926  /tmp/BandRoute-source.zip' | sha256sum --check
           unzip -q /tmp/BandRoute-source.zip
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - name: Install necessary SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify preinstalled Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using Android SDK: $SDK"
+          test -f "$SDK/platforms/android-35/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.7'
+          cache-disabled: true
       - name: Test navigation parser
         working-directory: BandRoute
         run: |
@@ -425,7 +433,7 @@ jobs:
           mkdir -p dist
           cp BandRoute/app/build/outputs/apk/debug/app-debug.apk dist/BandRoute.apk
           ls -lh dist/BandRoute.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: BandRoute-APK
           path: dist/BandRoute.apk
